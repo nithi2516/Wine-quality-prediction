@@ -1,8 +1,140 @@
-numpy
-pandas
-scikit-learn
-streamlit
-joblib
-matplotlib
-seaborn
-imbalanced-learn
+import streamlit as st
+import pandas as pd
+import numpy as np
+import joblib
+import matplotlib.pyplot as plt
+
+st.set_page_config(
+    page_title="Wine Quality Prediction",
+    layout="wide"
+)
+
+# Load files
+model = joblib.load("model/model.pkl")
+scaler = joblib.load("model/scaler.pkl")
+features = joblib.load("model/features.pkl")
+
+# Sidebar
+page = st.sidebar.selectbox(
+    "Navigation",
+    [
+        "Home",
+        "Prediction",
+        "Feature Importance"
+    ]
+)
+
+# HOME PAGE
+if page == "Home":
+
+    st.title("🍷 Wine Quality Prediction Dashboard")
+
+    st.markdown("""
+    Predict wine quality using chemical properties.
+
+    ### Model
+    - Random Forest Classifier
+
+    ### Features
+    - Acidity
+    - Density
+    - Sulphates
+    - Alcohol
+    - pH
+    - Chlorides
+    - etc.
+    """)
+
+# PREDICTION PAGE
+elif page == "Prediction":
+
+    st.title("🍷 Wine Quality Prediction")
+
+    inputs = []
+
+    col1, col2 = st.columns(2)
+
+    for i, feature in enumerate(features):
+
+        with col1 if i % 2 == 0 else col2:
+            value = st.number_input(
+                feature,
+                min_value=0.0,
+                value=1.0,
+                step=0.1
+            )
+
+            inputs.append(value)
+
+    if st.button("Predict Wine Quality"):
+
+        X = np.array(inputs).reshape(1, -1)
+
+        X_scaled = scaler.transform(X)
+
+        prediction = model.predict(X_scaled)[0]
+
+        probabilities = model.predict_proba(X_scaled)[0]
+
+        low_prob = probabilities[0] * 100
+        high_prob = probabilities[1] * 100
+
+        st.subheader("Prediction Result")
+
+        if prediction == 1:
+            st.success("🍷 High Quality Wine")
+        else:
+            st.error("❌ Low Quality Wine")
+
+        st.metric(
+            "High Quality Probability",
+            f"{high_prob:.2f}%"
+        )
+
+        st.metric(
+            "Low Quality Probability",
+            f"{low_prob:.2f}%"
+        )
+
+        # Probability Chart
+        fig, ax = plt.subplots()
+
+        labels = ["Low", "High"]
+        values = [low_prob, high_prob]
+
+        ax.bar(labels, values)
+
+        ax.set_ylabel("Probability (%)")
+        ax.set_title("Prediction Confidence")
+
+        st.pyplot(fig)
+
+# FEATURE IMPORTANCE
+elif page == "Feature Importance":
+
+    st.title("📊 Feature Importance")
+
+    importances = model.feature_importances_
+
+    feature_df = pd.DataFrame({
+        "Feature": features,
+        "Importance": importances
+    })
+
+    feature_df = feature_df.sort_values(
+        by="Importance",
+        ascending=False
+    )
+
+    st.dataframe(feature_df)
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    ax.barh(
+        feature_df["Feature"],
+        feature_df["Importance"]
+    )
+
+    ax.set_title("Feature Importance")
+
+    st.pyplot(fig)
